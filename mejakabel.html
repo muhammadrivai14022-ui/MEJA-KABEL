@@ -1,0 +1,658 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Meja Kabel</title>
+<meta name="claude:search" content="Game 3D meja elektronika: siapkan ESP32, LED, resistor, buzzer, kabel jumper, adaptor dan colokan listrik, lalu colok sendiri satu per satu. Kalau benar komponen menyala atau berbunyi, kalau salah terjadi konslet, percikan api dan komponen hangus. Ada efek suara, aliran listrik animasi dan monitor serial di laptop. Mirip simulator rakit sirkuit atau workbench elektronika.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: full-bleed 3D desk, floating HUD (missions top-left, tools top-right, two hint pills bottom-centre) */
+:root{
+  --bg:#1b2130; --ink:#f4f6fb; --ink-dim:#aab3c5; --glass:rgba(30,35,48,.86);
+  --line:rgba(255,255,255,.14); --desk:#f2a93b; --ok:#5eead4; --bad:#ff6b5e;
+  --font:'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--font)}
+#stage{position:relative;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#c{display:block;width:100%;height:100%;outline:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#labels span{position:absolute;transform:translate(-50%,-130%);font-size:11px;font-weight:800;padding:1px 5px;border-radius:6px;background:rgba(20,24,34,.8);color:#fff;white-space:nowrap}
+.hud{position:absolute;pointer-events:none}
+.hud>*{pointer-events:auto}
+#panel{top:12px;left:max(16px,env(safe-area-inset-left,0px));width:min(290px,calc(100% - 32px));background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:10px 12px;}
+#panel h1{margin:0;font-size:15px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#panel h1 button{all:unset;cursor:pointer;font-size:12px;color:var(--ink-dim);padding:2px 6px;border-radius:6px}
+#panel h1 button:focus-visible{outline:2px solid var(--ok)}
+#missions{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+#missions li{display:flex;gap:8px;font-size:13px;line-height:1.3;color:var(--ink-dim)}
+#missions li::before{content:"";flex:none;width:14px;height:14px;margin-top:1px;border-radius:50%;border:2px solid var(--ink-dim);box-sizing:border-box}
+#missions li.done{color:var(--ink)}
+#missions li.done::before{background:var(--ok);border-color:var(--ok)}
+#help{margin:8px 0 0;font-size:12px;color:var(--ink-dim);line-height:1.4}
+#panel.min #missions,#panel.min #help{display:none}
+#tools{top:12px;right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#tools .row{display:flex;gap:6px;align-items:center;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:5px 7px}
+.sw{width:22px;height:22px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0;box-sizing:border-box;outline:1px solid var(--line)}
+.sw[aria-pressed="true"]{border-color:#fff}
+.sw:focus-visible,.btn:focus-visible{outline:2px solid var(--ok)}
+.btn{font:700 12px var(--font);color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:7px 10px;cursor:pointer}
+.btn:hover{background:rgba(60,68,92,.95)}
+.btn[aria-pressed="true"]{background:var(--ok);color:#0d1b1a;border-color:var(--ok)}
+#pills{left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.pill{background:var(--glass);border:1px solid var(--line);padding:7px 16px;border-radius:12px;font-weight:700;font-size:15px;max-width:calc(100% - 32px);text-align:center;min-height:18px}
+.pill:empty{display:none}
+#p2{color:var(--ink-dim);font-size:14px}
+#toast{left:50%;top:14px;transform:translateX(-50%);max-width:calc(100% - 32px);background:var(--bad);color:#fff;font-weight:800;padding:9px 16px;border-radius:12px;font-size:14px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.show{opacity:1}
+#toast.good{background:#0f766e}
+#intro{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px));background:rgba(14,18,28,.84);}
+#intro .card{max-width:430px;background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:22px}
+#intro h2{margin:0 0 6px;font-size:30px;font-weight:800}
+#intro p{margin:6px 0;color:var(--ink-dim);font-size:15px;line-height:1.45}
+#intro .btn{margin-top:14px;font-size:16px;padding:11px 18px;background:var(--desk);color:#2b1a02;border:0}
+#rot{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;display:none;max-width:calc(100% - 40px);text-align:center;background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+#rot .ph{width:46px;height:28px;border:3px solid var(--desk);border-radius:6px;margin:0 auto 10px;animation:turn 2.2s ease-in-out infinite}
+@keyframes turn{0%,25%{transform:rotate(90deg)}60%,100%{transform:rotate(0)}}
+#rot p{margin:0 0 10px;font-weight:700;font-size:15px}
+body.tall #rot{display:block}
+@media (max-height:520px){
+  #panel{top:8px;width:min(230px,38%);padding:7px 9px}#panel h1{font-size:13px}#missions{gap:4px;margin-top:5px}#missions li{font-size:11.5px}#help{display:none}
+  #tools{top:8px;gap:4px}#tools .row{padding:3px 5px;gap:4px}.btn{font-size:11px;padding:5px 8px}.sw{width:18px;height:18px}
+  .pill{font-size:13px;padding:5px 12px}#p2{font-size:12px}#pills{bottom:max(8px,env(safe-area-inset-bottom,0px));gap:4px}
+  #intro .card{padding:14px 18px}#intro h2{font-size:22px}#intro p{font-size:13px;margin:3px 0}
+}
+@media (max-width:640px){#panel{top:56px}#tools{top:12px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 32px)}}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+
+/* ukuran ringkas */
+#panel{width:min(236px,calc(100% - 32px));padding:7px 9px;border-radius:11px;background:rgba(30,35,48,.93)}
+#panel h1{font-size:12.5px}#missions{gap:4px;margin-top:5px}#missions li{font-size:11px}
+#missions li::before{width:11px;height:11px}#help{font-size:10.5px;margin-top:5px}
+#tools{gap:4px}#tools .row{padding:3px 5px;gap:4px;border-radius:9px}
+.btn{font-size:10.5px;padding:5px 7px;border-radius:8px}.sw{width:17px;height:17px;border-width:2px}
+.pill{font-size:12px;padding:4px 11px}#p2{font-size:11px}#pills{gap:4px}#toast{font-size:12px;padding:6px 12px}
+#info{position:fixed;inset:0;z-index:6;display:grid;place-items:center;padding:12px;background:rgba(14,18,28,.8)}
+#info .card{width:min(520px,100%);max-height:100%;box-sizing:border-box;overflow:auto;background:#1e2330;border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:12px;line-height:1.45;user-select:text}
+#info h2{margin:0 0 6px;font-size:17px}#info h3{margin:10px 0 3px;font-size:13px;color:var(--ok)}
+#info p,#info ul{margin:3px 0}#info ul{padding-left:18px}
+#info pre{background:#10151f;border-radius:8px;padding:8px;overflow:auto;font-size:11px;color:#8cf3b4}
+@media (max-height:520px){#panel{width:min(200px,34%)}#panel h1{font-size:11.5px}#missions li{font-size:10px}.btn{font-size:10px;padding:4px 6px}.sw{width:15px;height:15px}.pill{font-size:11px}#p2{font-size:10px}}
+</style>
+
+<div id="stage"><canvas id="c" tabindex="0" aria-label="Meja kerja elektronika 3D"></canvas><div id="labels"></div></div>
+<div class="hud" id="panel">
+  <h1><span>Misi di meja</span><button id="min" type="button">Ciutkan</button></h1>
+  <ul id="missions"></ul>
+  <p id="help">Seret area kosong untuk memutar kamera, roda mouse untuk zoom. Klik ujung kabel atau kaki komponen, lalu klik tujuannya. Seret komponen untuk memindahnya.</p>
+</div>
+<div class="hud" id="tools">
+  <div class="row" role="group" aria-label="Warna kabel jumper">
+    <button class="sw" data-c="0xff7a2f" style="background:#ff7a2f" aria-label="Kabel oranye" aria-pressed="true"></button>
+    <button class="sw" data-c="0x23262d" style="background:#23262d" aria-label="Kabel hitam" aria-pressed="false"></button>
+    <button class="sw" data-c="0xe5484d" style="background:#e5484d" aria-label="Kabel merah" aria-pressed="false"></button>
+  </div>
+  <div class="row">
+    <button class="btn" id="bRot" type="button">Putar komponen (R)</button>
+    <button class="btn" id="bLab" type="button" aria-pressed="false">Label pin</button>
+    <button class="btn" id="bFs" type="button">Layar penuh</button>
+    <button class="btn" id="bInfo" type="button">Detail proyek</button>
+    <button class="btn" id="bSnd" type="button" aria-pressed="true">Suara: nyala</button>
+  </div>
+  <div class="row">
+    <button class="btn" id="bFix" type="button">Ganti yang hangus</button>
+    <button class="btn" id="bReset" type="button">Ulang meja</button>
+  </div>
+</div>
+<div class="hud" id="pills"><div class="pill" id="p1"></div><div class="pill" id="p2"></div></div>
+<div class="hud" id="toast" role="status"></div>
+<div id="info" hidden><div class="card">
+<h2>Meja Kabel &middot; Detail Proyek</h2>
+<p>Simulator 3D untuk belajar merakit rangkaian ESP32: kabel dicolok satu per satu, hasilnya langsung terlihat dan terdengar.</p>
+<h3>Komponen</h3>
+<ul><li>1x ESP32 (USB-C)</li><li>2x LED (merah, hijau)</li><li>2x resistor 220 &Omega;</li><li>1x buzzer</li><li>Kabel jumper, kabel USB-C</li><li>Adaptor 5 V, colokan listrik, laptop</li></ul>
+<h3>Rangkaian</h3>
+<ul><li>GPIO2 &rarr; resistor &rarr; LED merah (+) &rarr; LED (&minus;) &rarr; GND</li><li>GPIO4 &rarr; resistor &rarr; LED hijau (+) &rarr; LED (&minus;) &rarr; GND</li><li>GPIO4 &rarr; buzzer (+), buzzer (&minus;) &rarr; GND</li></ul>
+<h3>Contoh kode Arduino</h3>
+<pre>void setup() {
+  Serial.begin(115200);
+  pinMode(2, OUTPUT);
+  pinMode(4, OUTPUT);
+}
+void loop() {
+  digitalWrite(2, HIGH); digitalWrite(4, LOW);
+  Serial.println("GPIO2=HIGH GPIO4=LOW");
+  delay(500);
+  digitalWrite(2, LOW); digitalWrite(4, HIGH);
+  Serial.println("GPIO2=LOW GPIO4=HIGH");
+  delay(500);
+}</pre>
+<h3>Status sekarang</h3>
+<p id="stat"></p>
+<button class="btn" id="infoX" type="button">Tutup</button>
+</div></div>
+<div id="rot"><div class="ph"></div><p>Lebih enak dimainkan landscape. Putar HP kamu ke samping.</p><button class="btn" id="rotOk" type="button">Tetap portrait</button></div>
+<div id="intro"><div class="card"><h2>Meja Kabel</h2>
+<p>Siapkan ESP32, LED, resistor, buzzer, adaptor dan colokan listrik. Semua colokan kamu pasang sendiri.</p>
+<p>Benar: LED menyala, buzzer berbunyi, listrik mengalir. Salah: konslet, percikan api, komponen hangus.</p>
+<p>Paling enak dimainkan landscape di layar lebar. Nyalakan suara untuk pengalaman penuh.</p>
+<button class="btn" id="go" type="button">Mulai menyolder</button></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+const T=THREE, $=id=>document.getElementById(id);
+const stage=$('stage'), cv=$('c');
+const renderer=new T.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFShadowMap; renderer.shadowMap.autoUpdate=false; renderer.shadowMap.needsUpdate=true;
+renderer.outputEncoding=T.sRGBEncoding;
+const scene=new T.Scene(); scene.background=new T.Color(0xdde5ef);
+const camera=new T.PerspectiveCamera(48,1,1,600);
+
+/* ---------- lights ---------- */
+const hemi=new T.HemisphereLight(0xffffff,0xb9c3d6,.85);scene.add(hemi);
+const sun=new T.DirectionalLight(0xffffff,.85); sun.position.set(-30,90,55); sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024); const sc=sun.shadow.camera; sc.left=-80;sc.right=80;sc.top=60;sc.bottom=-60;sc.near=10;sc.far=220; sun.shadow.bias=-0.0006;
+scene.add(sun);
+const flash=new T.PointLight(0xffc766,0,70,1.6); scene.add(flash);
+
+/* ---------- helpers ---------- */
+const mat=(c,o)=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.78,metalness:0},o||{}));
+function sh(m){m.castShadow=true;m.receiveShadow=true;return m;}
+function box(w,h,d,c,x,y,z,par,o){const m=sh(new T.Mesh(new T.BoxGeometry(w,h,d),mat(c,o)));m.position.set(x||0,y||0,z||0);(par||scene).add(m);return m;}
+function cyl(rt,rb,h,c,x,y,z,par,seg,o){const m=sh(new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg||20),mat(c,o)));m.position.set(x||0,y||0,z||0);(par||scene).add(m);return m;}
+function limb(a,b,r,c,par){const d=new T.Vector3().subVectors(b,a);const m=sh(new T.Mesh(new T.CylinderGeometry(r,r,d.length(),10),mat(c)));m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize());(par||scene).add(m);return m;}
+function canvasTex(w,h,draw){const cv2=document.createElement('canvas');cv2.width=w;cv2.height=h;const x=cv2.getContext('2d');draw(x,w,h);const t=new T.CanvasTexture(cv2);t.encoding=T.sRGBEncoding;t.anisotropy=8;return {tex:t,ctx:x,cv:cv2};}
+const V=(x,y,z)=>new T.Vector3(x,y,z);
+
+/* ---------- room + desk ---------- */
+const floor=new T.Mesh(new T.PlaneGeometry(400,300),mat(0xeef0f5));floor.rotation.x=-Math.PI/2;floor.position.y=-50;floor.receiveShadow=true;scene.add(floor);
+const wall=new T.Mesh(new T.PlaneGeometry(400,200),mat(0xe4e9f2));wall.position.set(0,50,-36);wall.receiveShadow=true;scene.add(wall);
+const wall2=new T.Mesh(new T.PlaneGeometry(300,200),mat(0xc9d3e6));wall2.rotation.y=-Math.PI/2;wall2.position.set(82,50,60);wall2.receiveShadow=true;scene.add(wall2);
+box(124,3,64,0xf3ab3d,0,-1.5,0);
+box(3,47,60,0x8f9bb5,-58,-26.5,0);
+box(34,17,58,0xe8942a,43,-11.5,0);
+box(34,.4,.1,0x7a4d10,43,-8,29.1);
+for(let i=0;i<2;i++)box(8,1.2,.4,0x6b4310,43,-14+i*-0.01-4*i,29.3);
+
+/* mat */
+const matBase=box(56,.3,40,0x23806f,-8,.15,8);
+const gridTex=canvasTex(560,400,(x,w,h)=>{x.fillStyle='#2f9c8a';x.fillRect(0,0,w,h);for(let i=0;i<=w;i+=20){x.strokeStyle=i%100===0?'#d8fff5':'#8fe0cf';x.lineWidth=i%100===0?3:1.5;x.beginPath();x.moveTo(i,0);x.lineTo(i,h);x.stroke();}for(let j=0;j<=h;j+=20){x.strokeStyle=j%100===0?'#d8fff5':'#8fe0cf';x.lineWidth=j%100===0?3:1.5;x.beginPath();x.moveTo(0,j);x.lineTo(w,j);x.stroke();}});
+const matTop=new T.Mesh(new T.PlaneGeometry(56,40),new T.MeshStandardMaterial({map:gridTex.tex,roughness:.9}));matTop.rotation.x=-Math.PI/2;matTop.position.set(-8,.32,8);matTop.receiveShadow=true;scene.add(matTop);
+
+/* drawer cabinet */
+(function(){const g=new T.Group();g.position.set(-47,0,-22);scene.add(g);box(22,22,12,0x3a4156,0,11,0,g);
+const cols=[0xe5484d,0xf5a524,0xf7d51d,0x46b36b,0x3b82f6,0xffffff,0xf5a524,0xe5484d,0xffffff,0x3b82f6,0x46b36b,0xf7d51d,0x3b82f6,0xf5a524,0xf7d51d,0x46b36b];
+for(let j=0;j<4;j++)for(let i=0;i<4;i++){box(4.7,4.7,.7,cols[j*4+i],-8.1+i*5.4,2.9+j*5.4,6.2,g);box(2,.5,.4,0x2a2f3f,-8.1+i*5.4,2.9+j*5.4,6.7,g);}})();
+/* lamp */
+(function(){cyl(4.5,5,1,0x2b2f3a,-24,.5,-27);limb(V(-24,1,-27),V(-20,17,-23),.55,0xdfe6f5);limb(V(-20,17,-23),V(-9,25,-13),.55,0xdfe6f5);
+const s=sh(new T.Mesh(new T.ConeGeometry(5.5,6.5,24,1,true),new T.MeshStandardMaterial({color:0xf5922b,side:T.DoubleSide,roughness:.6})));s.position.set(-8,23,-12);s.rotation.set(.35,0,-.25);scene.add(s);})();
+/* soldering iron + stand */
+(function(){box(7,.6,7,0xc7ced9,-50,.3,10);limb(V(-52,1,8),V(-47,16,14),.7,0x1e2230);box(5,.5,3,0xf4d03f,-47,.9,12);})();
+/* decor on desk */
+box(10,.35,7,0x7ec8f2,12,.18,-7).rotation.y=.1;
+box(5,3,3.2,0xffffff,4,1.5,-9);
+box(8,.5,4,0xf1f3f8,-12,.25,-14);
+
+/* wall outlet cable stub */
+limb(V(14,1.4,-28),V(24,.6,-34),.35,0x1b1e26);
+
+/* ---------- registries ---------- */
+const parts=[],pins=[],elements=[],cables=[],pickPins=[],pickParts=[],pickMisc=[];
+function mkPart(name,label,x,z,ry,movable){const g=new T.Group();g.position.set(x,.32,z);g.rotation.y=ry||0;scene.add(g);
+  const p={name,label,group:g,pins:{},dead:false,fault:0,stress:0,smokeT:0,sparkT:0,home:{x,z,ry:ry||0},movable:movable!==false,revHint:-9,revToast:-9};parts.push(p);return p;}
+function addHit(part,w,h,d,x,y,z){const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({visible:false}));m.position.set(x,y,z);m.userData.keep=true;m.userData.part=part;part.group.add(m);pickParts.push(m);}
+function addPin(part,key,name,kind,tag,x,y,z,r,desc,short,tint){
+  const o=new T.Object3D();o.position.set(x,y,z);part.group.add(o);
+  const pin={part,key,name,kind,tag,obj:o,desc:desc||'',short:short||name,r};
+  const hit=new T.Mesh(new T.SphereGeometry(r,10,8),new T.MeshBasicMaterial({visible:false}));hit.userData.pin=pin;hit.userData.keep=true;o.add(hit);pickPins.push(hit);
+  const ring=new T.Mesh(new T.TorusGeometry(r*.95,.16,6,24),new T.MeshBasicMaterial({color:0x7dd3fc}));ring.rotation.x=Math.PI/2;ring.visible=false;ring.userData.keep=true;o.add(ring);pin.ring=ring;
+  if(kind==='pin'){const pv=sh(new T.Mesh(new T.CylinderGeometry(.55,.55,1.5,8),mat(tint||0xe8c15a,{metalness:.5,roughness:.4})));pv.position.y=-.2;o.add(pv);}
+  pin.pos=v=>o.getWorldPosition(v||new T.Vector3());
+  part.pins[key]=pin;pins.push(pin);return pin;}
+const lbl=p=>p.part.label+' '+p.name;
+
+/* ---------- parts ---------- */
+/* ESP32 */
+const esp=mkPart('esp','ESP32',-20,10,0);
+box(9.4,1.2,22,0x1c2b4a,0,.6,0,esp.group);
+box(6.4,1.2,8.5,0xc9d1dc,0,1.8,-1,esp.group,{metalness:.4,roughness:.4});
+const chipTex=canvasTex(128,160,(x,w,h)=>{x.fillStyle='#c9d1dc';x.fillRect(0,0,w,h);x.fillStyle='#1c2b4a';x.font='800 30px sans-serif';x.textAlign='center';x.fillText('ESP32',w/2,h/2+10);});
+const chip=new T.Mesh(new T.PlaneGeometry(5.8,7.8),new T.MeshBasicMaterial({map:chipTex.tex}));chip.rotation.x=-Math.PI/2;chip.position.set(0,2.42,-1);esp.group.add(chip);
+box(5.4,2.2,3.6,0xcfd5dd,0,1.7,-10.6,esp.group,{metalness:.5,roughness:.35});
+box(5.2,1,1.2,0x2a2f3b,0,1.7,-12.5,esp.group);
+const espPwr=box(2.2,1.4,2.2,0x8a2f2a,3,1.8,7.5,esp.group);
+const espBlue=box(2.2,1.4,2.2,0x7f9ad6,-3,1.8,7.5,esp.group);
+addHit(esp,10.5,5,24,0,1.8,0);
+addPin(esp,'usb','USB-C','usb','USB',0,1.9,-12.8,1.9,'Port USB-C ESP32','USB');
+[['V33','3V3','Keluaran 3,3 V',-3.6,-3],['GND','GND','Ground, 0 V',-3.6,2],['G2','GPIO2','Keluaran digital: kedip tiap 0,5 detik',-3.6,7]].forEach(a=>addPin(esp,a[0]+'L',a[1],'pin',a[0],a[3],2,a[4],1.5,a[2],a[1]));
+[['VIN','VIN','Keluaran 5 V dari USB',3.6,-3],['GND','GND','Ground, 0 V',3.6,2],['G4','GPIO4','Keluaran digital: bergantian dengan GPIO2',3.6,7]].forEach(a=>addPin(esp,a[0]+'R',a[1],'pin',a[0],a[3],2,a[4],1.5,a[2],a[1]));
+
+/* glow sprite texture */
+const glowTex=canvasTex(64,64,(x,w,h)=>{const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);}).tex;
+
+function mkSpr(color,x,z){const s=new T.Sprite(new T.SpriteMaterial({map:glowTex,color,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:0}));s.scale.set(5,5,1);s.position.set(x,3,z);s.userData.keep=true;esp.group.add(s);return s;}
+const sprPwr=mkSpr(0xff3030,3,7.5),sprBlue=mkSpr(0x3a9bff,-3,7.5);
+/* LED */
+function makeLED(name,label,color,x,z){
+  const p=mkPart(name,label,x,z,0);
+  cyl(2.7,2.9,.8,color,0,.4,0,p.group,24,{roughness:.6});
+  const domeMat=new T.MeshStandardMaterial({color:color,roughness:.3,transparent:true,opacity:.92,emissive:0x000000});
+  const dome=sh(new T.Mesh(new T.SphereGeometry(2.2,20,12,0,Math.PI*2,0,Math.PI/2),domeMat));dome.position.y=.8;p.group.add(dome);
+  box(3.2,.25,.5,0xc8ccd6,-2.3,.7,0,p.group);box(3.2,.25,.5,0xc8ccd6,2.3,.7,0,p.group);
+  const a=addPin(p,'a','Anode (+)','pin','A',-3.9,1,0,1.5,'Kaki panjang, masuk ke arah plus','+',0xff9bb0);
+  const k=addPin(p,'k','Katode (−)','pin','K',3.9,1,0,1.5,'Kaki pendek, menuju ground','−',0x7d8794);
+  addHit(p,10.5,4,6.4,0,1.6,0);
+  const spr=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:color,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:0}));spr.scale.set(11,11,1);spr.position.y=3;spr.userData.keep=true;p.group.add(spr);
+  const e={type:'LED',part:p,a,b:k,color,domeMat,spr,bright:0,target:0,over:false};elements.push(e);p.el=e;return p;}
+const ledR=makeLED('ledR','LED merah',0xff3b3b,-1,4);
+const ledG=makeLED('ledG','LED hijau',0x35e08a,-1,15);
+
+/* Resistor */
+function makeR(name,label,x,z){
+  const p=mkPart(name,label,x,z,0);
+  const body=cyl(1.35,1.35,5.6,0xd8c39a,0,1.4,0,p.group,16);body.rotation.z=Math.PI/2;
+  [[-1.7,0xd7263d],[-.7,0xd7263d],[.3,0x7b3f12],[2.1,0xd4af37]].forEach(b=>{const m=cyl(1.4,1.4,.5,b[1],b[0],1.4,0,p.group,16);m.rotation.z=Math.PI/2;});
+  [-1,1].forEach(s=>{const w=cyl(.22,.22,3.4,0xaab2bd,s*4.2,1.4,0,p.group,8);w.rotation.z=Math.PI/2;});
+  const a=addPin(p,'a','Kaki 1','pin','R',-6,1.4,0,1.5,'Resistor 220 Ω, tidak punya arah','1');
+  const b=addPin(p,'b','Kaki 2','pin','R',6,1.4,0,1.5,'Resistor 220 Ω, tidak punya arah','2');
+  addHit(p,13,4,4.6,0,1.6,0);
+  const e={type:'R',part:p,a,b,bodyMat:body.material,bright:0,target:0};elements.push(e);p.el=e;return p;}
+makeR('r1','Resistor 220Ω',10,4);makeR('r2','Resistor 220Ω',10,15);
+
+/* Buzzer */
+const buz=mkPart('buz','Buzzer',8,24,0);
+cyl(4.3,4.3,3.2,0x1d1f26,0,1.6,0,buz.group,28);cyl(.8,.8,.3,0x050506,0,3.25,0,buz.group,12);
+box(.5,.2,1.4,0xff9bb0,-2.6,3.3,-1.8,buz.group);box(1.4,.2,.5,0xff9bb0,-2.6,3.3,-1.8,buz.group);
+const bp=addPin(buz,'a','+','pin','A',-2.8,1,5.9,1.4,'Kaki plus buzzer','+',0xff9bb0);
+const bn=addPin(buz,'k','−','pin','K',2.8,1,5.9,1.4,'Kaki minus buzzer','−',0x7d8794);
+addHit(buz,9,4,12,0,1.8,2);
+const buzEl={type:'BZ',part:buz,a:bp,b:bn,target:0,bright:0};elements.push(buzEl);buz.el=buzEl;
+const rings=[0,1].map(()=>{const r=new T.Mesh(new T.TorusGeometry(4.5,.18,6,32),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0}));r.rotation.x=Math.PI/2;r.position.y=3.6;r.userData.keep=true;buz.group.add(r);return r;});
+
+/* Laptop (fixed) */
+const lap=mkPart('lap','Laptop',38,-10,-.3,false);
+box(30,1.2,20,0xcdd6e6,0,.6,0,lap.group,{metalness:.2,roughness:.5});
+const keyTex=canvasTex(256,160,(x,w,h)=>{x.fillStyle='#b3bdd0';x.fillRect(0,0,w,h);x.fillStyle='#6d788d';for(let r=0;r<5;r++)for(let c=0;c<14;c++){x.fillRect(8+c*17.3,10+r*18,14,14);}x.fillStyle='#c4cce0';x.fillRect(80,126,96,26);});
+const kb=new T.Mesh(new T.PlaneGeometry(26,13),new T.MeshBasicMaterial({map:keyTex.tex}));kb.rotation.x=-Math.PI/2;kb.position.set(0,1.22,-3);lap.group.add(kb);
+const lid=new T.Group();lid.position.set(0,1.2,-10);lid.rotation.x=-(Math.PI/2+.25);lap.group.add(lid);
+box(30,.8,19,0xcdd6e6,0,.4,9.5,lid,{metalness:.2,roughness:.5});
+const scr=canvasTex(512,320,()=>{});
+const scrMesh=new T.Mesh(new T.PlaneGeometry(27.4,16.8),new T.MeshBasicMaterial({map:scr.tex}));scrMesh.rotation.x=Math.PI/2;scrMesh.position.set(0,-.02,9.5);lid.add(scrMesh);
+box(.8,1.2,3,0x2a2f3b,-15,1.2,3,lap.group);
+addPin(lap,'usb','USB-C','usb','USB',-15.6,1.5,3,1.9,'Port USB-C laptop','USB');
+
+/* Adapter 5V (movable) */
+const adp=mkPart('adp','Adaptor 5V',22,-14,0,true);
+box(9.5,4,5.6,0x20232b,0,2,0,adp.group);
+box(3.6,1,.6,0x0a0a0c,0,2,2.95,adp.group);
+box(.5,.5,2,0xc8ccd6,5.2,2.8,-1,adp.group);box(.5,.5,2,0xc8ccd6,5.2,2.8,1,adp.group);box(1.6,1.6,3.5,0x2a2f3b,4.6,2,0,adp.group);
+const adpLed=sh(new T.Mesh(new T.SphereGeometry(.55,10,8),new T.MeshBasicMaterial({color:0x2c3a30})));adpLed.position.set(-3,4.1,0);adpLed.userData.keep=true;adp.group.add(adpLed);
+addHit(adp,11.5,5,7,0,2.4,0);
+addPin(adp,'usb','USB-C','usb','USB',0,2.2,3.4,1.7,'Keluaran USB-C 5 V','USB');
+addPin(adp,'plug','Steker','plug','PLUG',6.4,2.4,0,1.5,'Steker ke colokan listrik','steker');
+
+/* Power strip (fixed) */
+const strip=mkPart('strip','Colokan',2,-26,0,false);
+box(27,3,7.5,0xf1f3f8,0,1.5,0,strip.group);
+const plates=[-7,3.5];
+plates.forEach((px,i)=>{box(9,.3,5,0xdde2ec,px,3.1,0,strip.group);
+  [-2.5,2.5].forEach((hx,j)=>{cyl(.55,.55,.2,0x15171c,px+hx,3.3,0,strip.group,10);addPin(strip,'h'+i+j,j===0?'Lubang fasa (L)':'Lubang netral (N)','hole',j===0?'L':'N',px+hx,3.55,0,.95,j===0?'230 V, berbahaya':'Netral listrik',j===0?'L':'N');});
+  addPin(strip,'s'+i,'Lubang colokan '+(i+1),'sock','SOCK',px,3.4,0,1.2,'Tempat steker','colokan');});
+const mcbBtn=sh(new T.Mesh(new T.BoxGeometry(3.4,1.4,2.6),mat(0xe5484d)));mcbBtn.position.set(11,3.6,0);strip.group.add(mcbBtn);
+const mcbLed=new T.Mesh(new T.SphereGeometry(.5,8,6),new T.MeshBasicMaterial({color:0x42d392}));mcbLed.position.set(11,3.2,-2.7);mcbLed.userData.keep=true;strip.group.add(mcbLed);
+const mcbHit=new T.Mesh(new T.BoxGeometry(5,3,4.2),new T.MeshBasicMaterial({visible:false}));mcbHit.position.set(11,3.4,0);mcbHit.userData.mcb=true;mcbHit.userData.keep=true;strip.group.add(mcbHit);pickMisc.push(mcbHit);
+
+/* Spools */
+const spoolDefs=[[0xff7a2f,52,10],[0x23262d,56,19],[0xe5484d,46,21]];
+const spoolRings=[];
+spoolDefs.forEach(d=>{const g=new T.Group();g.position.set(d[1],0,d[2]);scene.add(g);
+  cyl(4.3,4.3,.5,0xffffff,0,.25,0,g,24);cyl(2.9,2.9,4,d[0],0,2.4,0,g,24);cyl(4.3,4.3,.5,0xffffff,0,4.6,0,g,24);cyl(.9,.9,.2,0x555a66,0,4.9,0,g,10);
+  const h=new T.Mesh(new T.CylinderGeometry(5,5,5.4,12),new T.MeshBasicMaterial({visible:false}));h.position.y=2.7;h.userData.spool=d[0];h.userData.keep=true;g.add(h);pickMisc.push(h);
+  const ring=new T.Mesh(new T.TorusGeometry(5.4,.2,6,32),new T.MeshBasicMaterial({color:0xffffff}));ring.rotation.x=Math.PI/2;ring.position.y=.3;g.add(ring);spoolRings.push({ring,c:d[0]});});
+
+/* ---------- state ---------- */
+const state={t:0,mcb:true,esp:false,src:null,adapterOn:false,g2:true,g4:false};
+let wireColor=0xff7a2f, held=null, hover=null, lastPart=esp, labelsOn=false, cursorPt=V(0,3,0);
+let dragPart=null,shake=0,dimAmt=0,prevEsp=false,prevPh=null;const serial=[];
+function slog(m){const t=Math.floor(state.t),mm=String(Math.floor(t/60)).padStart(2,'0'),ss=String(t%60).padStart(2,'0');serial.push('['+mm+':'+ss+'] '+m);if(serial.length>30)serial.shift();}
+const seen={usb:false,led:false,buz:false,r2:false,g4:false,ac:false,boom:false};
+
+/* ---------- cables ---------- */
+function cableCurve(a,b,type){
+  const d=a.distanceTo(b),lift=type==='wire'?3+d*.2:1.4+d*.05;
+  const m=a.clone().lerp(b,.5);m.y=type==='wire'?Math.max(a.y,b.y)+lift*.7:.9;
+  const up=V(0,type==='wire'?lift*.5+.8:1.2,0);
+  return new T.CatmullRomCurve3([a.clone(),a.clone().add(up),m,b.clone().add(up),b.clone()]);}
+const cableR={wire:.28,usb:.45,ac:.4};
+const dotGeo=new T.SphereGeometry(.45,8,6),pingGeo=new T.TorusGeometry(1.6,.16,6,28),pings=[];
+function ping(pos,color){const m=new T.Mesh(pingGeo,new T.MeshBasicMaterial({color,transparent:true,opacity:.9,depthWrite:false}));m.rotation.x=Math.PI/2;m.position.copy(pos);scene.add(m);pings.push({m,life:0});}
+function addCable(type,p1,p2,color){
+  const c={type,p1,p2,color,key:'',mesh:null};
+  c.dotMat=new T.MeshBasicMaterial({color:type==='usb'?0x9be7ff:type==='ac'?0xff9d4d:0xfff08a});c.dots=[];c.flow=false;c.dir=1;
+  for(let i=0;i<6;i++){const d=new T.Mesh(dotGeo,c.dotMat);d.visible=false;scene.add(d);c.dots.push(d);}
+  c.mesh=new T.Mesh(new T.BufferGeometry(),mat(color,{roughness:.55}));c.mesh.castShadow=true;c.mesh.userData.cable=c;scene.add(c.mesh);
+  cables.push(c);rebuildCable(c,true);return c;}
+function rebuildCable(c,force){
+  const a=c.p1.pos(),b=c.p2.pos(),k=[a.x,a.y,a.z,b.x,b.y,b.z].map(n=>n.toFixed(2)).join();
+  if(!force&&k===c.key)return;c.key=k;c.mesh.geometry.dispose();
+  c.curve=cableCurve(a,b,c.type);c.mesh.geometry=new T.TubeGeometry(c.curve,28,cableR[c.type],6,false);}
+function removeCable(c){const i=cables.indexOf(c);if(i<0)return;cables.splice(i,1);scene.remove(c.mesh);c.mesh.geometry.dispose();c.mesh.material.dispose();c.dots.forEach(d=>scene.remove(d));c.dotMat.dispose();unplug();ping(c.p1.pos(),0xff9d9d);ping(c.p2.pos(),0xff9d9d);}
+const rubber=new T.Mesh(new T.BufferGeometry(),mat(0xffffff));rubber.visible=false;scene.add(rubber);
+let rubKey='';
+function updateRubber(){
+  if(!held){rubber.visible=false;rubKey='';return;}
+  const q=held.pos(),k=[q.x,q.y,q.z,cursorPt.x,cursorPt.z].map(n=>n.toFixed(1)).join()+held.kind+wireColor;
+  if(k===rubKey)return;rubKey=k;
+  rubber.visible=true;rubber.material.color.setHex(held.kind==='usb'?0xf4f4f4:held.kind==='plug'?0x1c1c1c:wireColor);
+  rubber.geometry.dispose();const tp=held.kind==='usb'?'usb':held.kind==='plug'?'ac':'wire';
+  rubber.geometry=new T.TubeGeometry(cableCurve(held.pos(),cursorPt.clone(),tp),20,tp==='wire'?.28:.42,6,false);}
+
+/* ---------- audio ---------- */
+let actx=null,master=null,bz=null,hum=null,muted=false;
+function ensureAudio(){if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();master=actx.createGain();master.gain.value=muted?0:.9;master.connect(actx.destination);}catch(e){}}if(actx&&actx.state==='suspended')actx.resume();}
+function tone(f,dur,type,vol,delay,f2){if(!actx)return;const t=actx.currentTime+(delay||0),o=actx.createOscillator(),g=actx.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol||.1,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02);}
+function noiseBurst(dur,vol,hp,delay){if(!actx)return;const t=actx.currentTime+(delay||0),n=(actx.sampleRate*dur)|0,b=actx.createBuffer(1,n,actx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);const s=actx.createBufferSource(),f=actx.createBiquadFilter(),g=actx.createGain();f.type='highpass';f.frequency.value=hp||800;g.gain.value=vol;s.buffer=b;s.connect(f);f.connect(g);g.connect(master);s.start(t);}
+function beep(n,f,vol){for(let i=0;i<n;i++)tone(f||2000,.07,'square',vol||.04,i*.14);}
+function tick(){tone(220,.07,'square',.07,0,90);noiseBurst(.05,.08,1800);}
+function unplug(){tone(140,.08,'triangle',.09,0,300);noiseBurst(.03,.05,2500);}
+function relay(){noiseBurst(.03,.22,2500);tone(90,.06,'square',.1,.04);noiseBurst(.02,.12,3000,.07);}
+function chime(up){if(up){tone(660,.12,'sine',.1);tone(990,.18,'sine',.1,.1);tone(1320,.26,'sine',.08,.2);}else tone(420,.45,'sawtooth',.08,0,70);}
+function ding(){tone(784,.15,'triangle',.12);tone(1175,.32,'triangle',.12,.12);}
+function noise(big){noiseBurst(big?.6:.25,big?.5:.3,big?400:1200);if(big){tone(300,.5,'sawtooth',.15,0,40);noiseBurst(.4,.3,200,.12);}else tone(1800,.05,'square',.05);}
+function setBuzz(on){if(!actx)return;if(on&&!bz){const o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=2300;g.gain.value=0;o.connect(g);g.connect(master);o.start();bz={o,g};}else if(!on&&bz){try{bz.o.stop();bz.o.disconnect();bz.g.disconnect();}catch(e){}bz=null;}}
+function setHum(on){if(!actx)return;if(on&&!hum){const o=actx.createOscillator(),o2=actx.createOscillator(),g=actx.createGain();o.type='sawtooth';o.frequency.value=100;o2.type='sine';o2.frequency.value=6200;g.gain.value=.006;o.connect(g);o2.connect(g);g.connect(master);o.start();o2.start();hum={o,o2,g};}else if(!on&&hum){try{hum.o.stop();hum.o2.stop();}catch(e){}hum=null;}}
+
+/* ---------- particles ---------- */
+const sparks=[],smokes=[];
+const sparkGeo=new T.SphereGeometry(.3,6,4),sparkMat=new T.MeshBasicMaterial({color:0xffd24a}),smokeGeo=new T.SphereGeometry(1,8,6);
+function emitSparks(pos,n,s){for(let i=0;i<n;i++){if(sparks.length>160){const o=sparks.shift();scene.remove(o.m);}const m=new T.Mesh(sparkGeo,sparkMat);m.position.copy(pos);scene.add(m);const a=Math.random()*6.28,u=(6+Math.random()*14)*(s||1);sparks.push({m,v:V(Math.cos(a)*u*.7,8+Math.random()*14*(s||1),Math.sin(a)*u*.7),life:0,max:.35+Math.random()*.5});}}
+function emitSmoke(pos,n){for(let i=0;i<n;i++){if(smokes.length>70){const o=smokes.shift();scene.remove(o.m);o.m.material.dispose();}const m=new T.Mesh(smokeGeo,new T.MeshBasicMaterial({color:0x3a3d46,transparent:true,opacity:.55,depthWrite:false}));m.position.copy(pos).add(V((Math.random()-.5)*2,1,(Math.random()-.5)*2));m.scale.setScalar(.8);scene.add(m);smokes.push({m,v:V((Math.random()-.5)*2,5+Math.random()*3,(Math.random()-.5)*2),life:0,max:1.6+Math.random()*1.2});}}
+function bang(pos,big){emitSparks(pos,big?40:18,big?1.3:1);flash.position.copy(pos).add(V(0,5,0));flash.intensity=big?4:2.5;noise(big);shake=Math.max(shake,big?1.1:.35);if(big)dimAmt=.55;}
+
+/* ---------- toast / missions ---------- */
+let toastT=0;function toast(msg,good){const t=$('toast');t.textContent=msg;t.className='hud show'+(good?' good':'');clearTimeout(toastT);toastT=setTimeout(()=>{t.className='hud';},good?2600:4200);}
+const missionDefs=[
+ ['usb','Nyalakan ESP32: colok kabel USB-C dari laptop ke ESP32'],
+ ['led','Nyalakan LED merah di GPIO2 lewat resistor (jangan lupa polaritas LED)'],
+ ['buz','Bunyikan buzzer dari GPIO4'],
+ ['alt','LED merah dan hijau berkedip bergantian (GPIO2 dan GPIO4)'],
+ ['ac','Nyalakan ESP32 lewat adaptor yang dicolok ke colokan listrik'],
+ ['boom','Bonus: bikin konslet sekali, lalu naikkan lagi MCB-nya']];
+const done={};const ul=$('missions');
+missionDefs.forEach(m=>{const li=document.createElement('li');li.id='m_'+m[0];li.textContent=m[1];ul.appendChild(li);});
+function complete(id){if(done[id])return;done[id]=true;$('m_'+id).classList.add('done');toast('Misi selesai!',true);ding();}
+
+/* ---------- burn / trip ---------- */
+function burn(part,msg,at){
+  if(part.dead)return;part.dead=true;part.smokeT=7;part.fault=0;
+  part.group.traverse(o=>{if(o.isMesh&&!o.userData.keep&&o.material&&o.material.color){if(o.userData.c0===undefined)o.userData.c0=o.material.color.getHex();o.material.color.setHex(0x1a1a1e);if(o.material.emissive)o.material.emissive.setHex(0);}});
+  if(part.el&&part.el.spr)part.el.spr.material.opacity=0;
+  const p=at||part.group.getWorldPosition(new T.Vector3());bang(p,true);emitSmoke(p,10);toast(msg,false);}
+function revive(part){
+  part.dead=false;part.fault=0;part.stress=0;part.smokeT=0;
+  part.group.traverse(o=>{if(o.isMesh&&o.userData.c0!==undefined&&o.material&&o.material.color)o.material.color.setHex(o.userData.c0);});}
+function trip(at){if(!state.mcb)return;state.mcb=false;bang(at,true);relay();toast('Konslet di colokan! MCB turun. Klik saklar merah untuk menaikkannya lagi.',false);seen.boom=true;}
+
+/* ---------- simulation ---------- */
+function driveOf(p){
+  if(p.tag==='L')return state.mcb?'L':null;
+  if(p.tag==='N')return state.mcb?'N':null;
+  if(p.part!==esp||!state.esp)return null;
+  switch(p.tag){case 'V33':return 3.3;case 'VIN':return 5;case 'GND':return 0;case 'G2':return state.g2?3.3:0;case 'G4':return state.g4?3.3:0;}
+  return null;}
+const wv=V(0,0,0);
+function simulate(dt){
+  state.t+=dt;
+  const ph=Math.floor(state.t*2)%2===0;state.g2=ph;state.g4=!ph;
+  if(prevPh!==null&&ph!==prevPh&&state.esp)slog('GPIO2='+(ph?'HIGH':'LOW')+' GPIO4='+(ph?'LOW':'HIGH'));if(prevPh!==null&&ph!==prevPh&&state.esp&&ph)beep(1,1760,.025);prevPh=ph;
+  const acC=cables.find(c=>c.type==='ac');
+  state.adapterOn=state.mcb&&!!acC&&!adp.dead;
+  const usbC=cables.find(c=>c.type==='usb'&&(c.p1===esp.pins.usb||c.p2===esp.pins.usb));
+  let src=null;
+  if(usbC&&!esp.dead){const o=usbC.p1===esp.pins.usb?usbC.p2:usbC.p1;if(o.part===lap)src='laptop';else if(o.part===adp&&state.adapterOn)src='adaptor';}
+  state.src=src;state.esp=!!src;
+  if(state.esp&&!prevEsp){slog('rst:0x1 (POWERON_RESET)');slog('boot: SPI_FAST_FLASH_BOOT');slog('setup() OK, GPIO2 dan GPIO4 output');beep(3,2000,.06);}
+  if(!state.esp&&prevEsp){slog(esp.dead?'Brownout detector was triggered':'Daya terputus');if(!esp.dead)chime(false);}
+  prevEsp=state.esp;setHum(state.adapterOn);
+  /* nets */
+  const par=new Map();pins.forEach(p=>par.set(p,p));
+  const find=p=>{let r=p;while(par.get(r)!==r)r=par.get(r);return r;};
+  cables.forEach(c=>{if(c.type==='wire')par.set(find(c.p1),find(c.p2));});
+  const nets=new Map();
+  pins.forEach(p=>{const r=find(p);let n=nets.get(r);if(!n){n={pins:[],vals:new Set(),drv:null};nets.set(r,n);}n.pins.push(p);const d=driveOf(p);if(d!==null){n.vals.add(d);n.drv=n.drv||p;}});
+  const pend=new Map();
+  nets.forEach(n=>{
+    const hL=n.vals.has('L'),hN=n.vals.has('N');
+    if(hL&&hN){trip(n.drv.pos(wv.clone()));return;}
+    if(hL||hN){n.pins.forEach(p=>{if(p.kind==='pin'&&!pend.has(p.part))pend.set(p.part,{at:p.pos(new T.Vector3()),msg:'Listrik 230 V masuk ke '+p.part.label+'! Hangus.'});});return;}
+    const u=new Set([...n.vals]);
+    if(u.size>1&&esp&&!esp.dead&&state.esp){const at=n.drv.pos(new T.Vector3());pend.set(esp,{at,msg:'Konslet! ESP32 hangus.'});}
+  });
+  parts.forEach(p=>{
+    if(p.dead){if(p.smokeT>0){p.smokeT-=dt;p.sparkT-=dt;if(p.sparkT<=0){p.sparkT=.14;emitSmoke(p.group.getWorldPosition(new T.Vector3()).add(V(0,2,0)),1);}}return;}
+    const f=pend.get(p);
+    if(f){p.fault+=dt;p.sparkT-=dt;if(p.sparkT<=0){p.sparkT=.07;emitSparks(f.at,5,.8);flash.position.copy(f.at).add(V(0,4,0));flash.intensity=1.8;if(Math.random()<.4)noise(false);}if(p.fault>.55)burn(p,f.msg,f.at);}
+    else p.fault=Math.max(0,p.fault-dt*2);});
+  /* current paths */
+  const els=elements.filter(e=>!e.part.dead);
+  els.forEach(e=>{e.target=0;e.over=false;e.via=null;});
+  const sinks=new Set(),sources=[];
+  nets.forEach((n,r)=>{if(n.vals.has(0))sinks.add(r);if([...n.vals].some(v=>typeof v==='number'&&v>0)&&!n.vals.has(0))sources.push(r);});
+  const results=[],flowNets=new Set();
+  function dfs(node,vis,path,start){
+    if(path.length&&sinks.has(node)){results.push({start,items:path.slice(),nodes:[...vis]});return;}
+    if(path.length>=4)return;
+    for(const e of els){
+      if(path.some(i=>i.e===e))continue;
+      const ra=find(e.a),rb=find(e.b);if(ra===rb)continue;
+      let next=null,rev=false;
+      if(ra===node&&!vis.has(rb))next=rb;
+      else if(rb===node&&!vis.has(ra)){next=ra;rev=(e.type!=='R');}
+      if(next===null)continue;
+      vis.add(next);path.push({e,rev});dfs(next,vis,path,start);path.pop();vis.delete(next);}}
+  sources.forEach(s=>dfs(s,new Set([s]),[],s));
+  results.forEach(r=>{
+    if(r.items.some(i=>i.rev)){r.items.forEach(i=>{if(i.rev)i.e.part.revHint=state.t;});return;}
+    const hasR=r.items.some(i=>i.e.type==='R');
+    const tags=nets.get(r.start).pins.filter(p=>p.part===esp).map(p=>p.tag);
+    r.nodes.forEach(n=>flowNets.add(n));
+    r.items.forEach(i=>{const e=i.e;
+      if(e.type==='R')e.target=1;
+      if(e.type==='LED'){if(hasR){e.target=1;e.via=tags;}else e.over=true;}
+      else if(e.type==='BZ'){e.target=1;e.via=tags;}});});
+  cables.forEach(c=>{c.flow=false;
+    if(c.type==='wire'){const r=find(c.p1);if(flowNets.has(r)){c.flow=true;const ee=c.p1.part===esp?1:c.p2.part===esp?-1:0;c.dir=ee?(sinks.has(r)?-ee:ee):1;}}
+    else if(c.type==='usb'&&c===usbC&&state.esp){c.flow=true;c.dir=c.p1.part===esp?-1:1;}
+    else if(c.type==='ac'&&c===acC&&state.adapterOn){c.flow=true;c.dir=c.p1.kind==='sock'?1:-1;}});
+  els.forEach(e=>{if(e.type!=='LED')return;
+    if(e.over){e.part.stress+=dt;if(Math.random()<.2)emitSparks(e.part.group.getWorldPosition(new T.Vector3()).add(V(0,3,0)),2,.4);if(e.part.stress>.7)burn(e.part,'LED langsung ke sumber tanpa resistor: LED putus!');}
+    else e.part.stress=0;});
+  /* revhint toast */
+  [ledR,ledG,buz].forEach(p=>{if(state.t-p.revHint<.1&&state.t-p.revToast>6){p.revToast=state.t;toast(p.label+' terpasang terbalik. Kaki plus (+) harus di sisi sumber.',false);}});
+  /* missions */
+  if(src==='laptop')complete('usb');
+  if(ledR.el.target&&ledR.el.via&&ledR.el.via.indexOf('G2')>-1){seen.led=true;seen.r2=true;}
+  if(buzEl.target&&buzEl.via&&buzEl.via.indexOf('G4')>-1)seen.buz=true;
+  if(ledG.el.target&&ledG.el.via&&ledG.el.via.indexOf('G4')>-1)seen.g4=true;
+  if(seen.led)complete('led');if(seen.buz)complete('buz');if(seen.r2&&seen.g4)complete('alt');
+  if(src==='adaptor')complete('ac');
+  /* visuals */
+  els.concat(elements.filter(e=>e.part.dead)).forEach(e=>{
+    e.bright=e.part.dead?0:e.bright+(e.target-e.bright)*Math.min(1,dt*14);
+    if(e.type==='LED'){const b=e.bright;e.domeMat.emissive.setHex(e.color);e.domeMat.emissiveIntensity=b*1.1;e.spr.material.opacity=b*.95;}else if(e.type==='R'){e.bodyMat.emissive.setHex(0xff5a1f);e.bodyMat.emissiveIntensity=e.bright*.25;}});
+  const pOn=state.esp&&!esp.dead,bOn=pOn&&state.g2;
+  espPwr.material.emissive.setHex(0xff2a2a);espPwr.material.emissiveIntensity=pOn?1.2:0;espBlue.material.emissive.setHex(0x3a9bff);espBlue.material.emissiveIntensity=bOn?1.4:0;sprPwr.material.opacity=pOn?.7:0;sprBlue.material.opacity=bOn?.8:0;
+  const on=buzEl.bright>.5&&!buz.dead;setBuzz(on);
+  if(bz){const g=(state.t*7)%1<.55?.03:0;if(g!==bz.last){bz.last=g;bz.g.gain.setTargetAtTime(g,actx.currentTime,.004);}}
+  rings.forEach((r,i)=>{if(on){const ph2=((state.t*2.2)+i*.5)%1;r.scale.setScalar(.7+ph2*1.1);r.material.opacity=(1-ph2)*.7;}else r.material.opacity=0;});
+  adpLed.material.color.setHex(state.adapterOn?0x42ffa0:0x2c3a30);
+  mcbLed.material.color.setHex(state.mcb?0x42d392:0x5b2a2a);
+  mcbBtn.position.y=state.mcb?3.6:3.3;
+}
+
+/* ---------- laptop screen ---------- */
+const wave=[];
+function drawScreen(){
+  const link=cables.some(c=>c.type==='usb'&&(c.p1===lap.pins.usb||c.p2===lap.pins.usb)&&(c.p1===esp.pins.usb||c.p2===esp.pins.usb));
+  const on=state.esp&&!esp.dead,t=state.t,spin='|/-\\'[Math.floor(t*8)%4];
+  wave.push([on&&state.g2?1:0,on&&state.g4?1:0]);if(wave.length>116)wave.shift();
+  const x=scr.ctx;x.fillStyle=link?'#10151f':'#24406b';x.fillRect(0,0,512,320);
+  x.fillStyle='#7dd3fc';x.font='800 24px sans-serif';x.fillText('Meja Kabel',20,34);
+  x.font='600 14px monospace';x.fillStyle='#cfe0ff';
+  x.fillText((link?'Serial COM3 115200 ':'Memindai port USB ')+spin,20,56);
+  x.fillText('uptime '+t.toFixed(1)+'s',370,34);
+  x.font='700 15px monospace';
+  const L=link&&serial.length?serial.slice(-6):['$ scan /dev/ttyUSB* '+spin,'tidak ada data dari ESP32','colok ESP32 ke laptop'];
+  L.forEach((l,i)=>{x.fillStyle=/Brownout/.test(l)?'#ff8a80':link?'#8cf3b4':'#ffe08a';x.fillText(l,20,82+i*21);});
+  if(Math.floor(t*2)%2===0){x.fillStyle='#8cf3b4';x.fillRect(20,72+L.length*21,9,14);}
+  [['GPIO2','#ff8a80',236],['GPIO4','#8cf3b4',280]].forEach((w,k)=>{x.fillStyle=w[1];x.fillText(w[0],20,w[2]+22);
+    x.strokeStyle=w[1];x.lineWidth=2;x.beginPath();wave.forEach((v,i)=>{const px=80+i*3.6,py=w[2]+26-v[k]*22;if(i)x.lineTo(px,py);else x.moveTo(px,py);});x.stroke();});
+  scr.tex.needsUpdate=true;}
+
+/* ---------- connect rules ---------- */
+function no(m){toast(m,false);return false;}
+function tryConnect(a,b){
+  if(a===b)return false;
+  const wk=k=>k==='pin'||k==='hole';let type=null;
+  if(wk(a.kind)&&wk(b.kind))type='wire';
+  else if(a.kind==='usb'&&b.kind==='usb'){if((a.part===esp)!==(b.part===esp))type='usb';else return no('Kabel USB-C ini harus menghubungkan ESP32 dengan laptop atau adaptor.');}
+  else if((a.kind==='plug'&&b.kind==='sock')||(a.kind==='sock'&&b.kind==='plug'))type='ac';
+  else return no('Colokannya tidak cocok, steker dan lubang harus pasangannya.');
+  const used=p=>cables.some(c=>c.type===type&&(c.p1===p||c.p2===p));
+  if(type==='wire'){if(cables.some(c=>c.type==='wire'&&((c.p1===a&&c.p2===b)||(c.p1===b&&c.p2===a))))return no('Kedua kaki itu sudah tersambung.');}
+  else if(used(a)||used(b))return no('Lubang itu sudah terpakai. Cabut dulu kabelnya.');
+  addCable(type,a,b,type==='wire'?wireColor:type==='usb'?0xf4f4f4:0x1c1c1c);tick();ping(a.pos(),0x7dd3fc);ping(b.pos(),0x7dd3fc);return true;}
+
+/* ---------- interaction ---------- */
+const ray=new T.Raycaster(),ndc=new T.Vector2();
+const cursorPlane=new T.Plane(V(0,1,0),-3),dragPlane=new T.Plane(V(0,1,0),-.32);
+function setRay(e){const r=cv.getBoundingClientRect();ndc.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,camera);}
+function pick(e){
+  setRay(e);ray.ray.intersectPlane(cursorPlane,cursorPt);
+  const targets=pickPins.concat(pickParts,cables.map(c=>c.mesh),pickMisc);
+  const hits=ray.intersectObjects(targets,false);if(!hits.length)return null;
+  let h=hits[0];for(const x of hits){if(x.object.userData.pin&&x.distance<=hits[0].distance+4){h=x;break;}}
+  const u=h.object.userData;
+  if(u.pin)return{type:'pin',pin:u.pin};if(u.cable)return{type:'cable',cable:u.cable};
+  if(u.spool!==undefined)return{type:'spool',c:u.spool};if(u.mcb)return{type:'mcb'};
+  if(u.part)return{type:'part',part:u.part};return null;}
+function doClick(h){
+  if(!h){held=null;return;}
+  if(h.type==='pin'){const p=h.pin;
+    if(!held){const ex=cables.find(c=>c.type!=='wire'&&(c.p1===p||c.p2===p));if(ex){removeCable(ex);return;}held=p;tick();ping(p.pos(),0xffb020);}
+    else{if(held===p){held=null;return;}tryConnect(held,p);held=null;}}
+  else if(h.type==='cable'){if(!held)removeCable(h.cable);}
+  else if(h.type==='spool'){setColor(h.c);}
+  else if(h.type==='mcb'){state.mcb=!state.mcb;if(state.mcb&&seen.boom)complete('boom');relay();toast(state.mcb?'MCB dinaikkan, listrik menyala.':'MCB dimatikan.',state.mcb);}
+  else if(h.type==='part'){lastPart=h.part;held=null;}}
+function setColor(c){wireColor=c;document.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.c)===c)));}
+
+/* camera orbit */
+const cam={az:0,el:.95,r:90,tx:2,tz:2};
+function camUpdate(){camera.position.set(cam.tx+cam.r*Math.sin(cam.az)*Math.cos(cam.el),cam.r*Math.sin(cam.el),cam.tz+cam.r*Math.cos(cam.az)*Math.cos(cam.el));if(shake>0)camera.position.add(V((Math.random()-.5)*shake,(Math.random()-.5)*shake,(Math.random()-.5)*shake));camera.lookAt(cam.tx,0,cam.tz);}
+const pointers=new Map();let down=null,pinch=0,hoverEv=null;
+cv.addEventListener('pointerdown',e=>{ensureAudio();try{cv.setPointerCapture(e.pointerId);}catch(_){}
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2){const a=[...pointers.values()];pinch=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);down=null;return;}
+  const h=pick(e);down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,h,moved:false,id:e.pointerId,off:null};
+  if(h&&h.type==='part'&&h.part.movable&&!held){setRay(e);const hp=V(0,0,0);ray.ray.intersectPlane(dragPlane,hp);down.off=V(h.part.group.position.x-hp.x,0,h.part.group.position.z-hp.z);}});
+cv.addEventListener('pointermove',e=>{
+  if(pointers.has(e.pointerId))pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2){const a=[...pointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch>0)cam.r=Math.min(140,Math.max(40,cam.r*pinch/d));pinch=d;return;}
+  if(down&&down.id===e.pointerId){
+    const th=e.pointerType==='touch'?10:5;
+    if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>th)down.moved=true;
+    if(down.moved){
+      if(down.h&&down.h.type==='part'&&down.off&&down.h.part.movable){setRay(e);const hp=V(0,0,0);if(ray.ray.intersectPlane(dragPlane,hp)){const g=down.h.part.group;g.position.x=Math.max(-56,Math.min(56,hp.x+down.off.x));g.position.z=Math.max(-22,Math.min(29,hp.z+down.off.z));lastPart=down.h.part;dragPart=down.h.part;}}
+      else if(!(down.h&&down.h.type!=='part'&&false)){cam.az=Math.max(-1.1,Math.min(1.1,cam.az-(e.clientX-down.lx)*.006));cam.el=Math.max(.35,Math.min(1.45,cam.el+(e.clientY-down.ly)*.006));}
+      down.lx=e.clientX;down.ly=e.clientY;return;}}
+  hoverEv={clientX:e.clientX,clientY:e.clientY};});
+function up(e){pointers.delete(e.pointerId);if(pointers.size<2)pinch=0;
+  if(down&&down.id===e.pointerId){if(!down.moved){doClick(down.h);if(e.pointerType==='touch')hover=down.h;}if(dragPart){tick();ping(dragPart.group.getWorldPosition(new T.Vector3()),0xffffff);dragPart=null;}down=null;}}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.r=Math.min(140,Math.max(40,cam.r*(1+Math.sign(e.deltaY)*.08)));},{passive:false});
+function rot(){const p=hover&&hover.type==='part'?hover.part:lastPart;if(p&&p.movable){p.group.rotation.y+=Math.PI/2;lastPart=p;tick();}}
+window.addEventListener('keydown',e=>{if(e.key==='r'||e.key==='R')rot();if(e.key==='q'||e.key==='Q'||e.key==='Escape')held=null;});
+document.querySelectorAll('.sw').forEach(b=>b.addEventListener('click',()=>setColor(Number(b.dataset.c))));
+$('bRot').addEventListener('click',rot);
+$('bLab').addEventListener('click',e=>{labelsOn=!labelsOn;e.currentTarget.setAttribute('aria-pressed',String(labelsOn));$('labels').style.display=labelsOn?'block':'none';});
+$('bFix').addEventListener('click',()=>{let n=0;parts.forEach(p=>{if(p.dead){revive(p);n++;}});toast(n?'Komponen baru dipasang dari laci.':'Tidak ada komponen yang hangus.',!!n);});
+$('bReset').addEventListener('click',()=>{cables.slice().forEach(c=>removeCable(c));parts.forEach(p=>{revive(p);p.group.position.x=p.home.x;p.group.position.z=p.home.z;p.group.rotation.y=p.home.ry;});state.mcb=true;held=null;toast('Meja dikembalikan seperti awal.',true);});
+$('min').addEventListener('click',e=>{const p=$('panel');p.classList.toggle('min');e.currentTarget.textContent=p.classList.contains('min')?'Buka':'Ciutkan';});
+$('bSnd').addEventListener('click',e=>{muted=!muted;if(master)master.gain.value=muted?0:.9;e.currentTarget.setAttribute('aria-pressed',String(!muted));e.currentTarget.textContent='Suara: '+(muted?'mati':'nyala');});
+$('bInfo').addEventListener('click',()=>{const n=cables.length,d=parts.filter(p=>p.dead).length;
+  $('stat').textContent='Daya ESP32: '+(state.src||'mati')+' · Kabel terpasang: '+n+' · Komponen hangus: '+d+' · Misi selesai: '+Object.keys(done).length+'/'+missionDefs.length;$('info').hidden=false;});
+$('infoX').addEventListener('click',()=>{$('info').hidden=true;});
+if(/MejaKabelApp/.test(navigator.userAgent))$('bFs').hidden=true;
+$('go').addEventListener('click',()=>{ensureAudio();chime(true);$('intro').remove();});
+let rotDismiss=false;
+function orient(){document.body.classList.toggle('tall',!rotDismiss&&innerHeight>innerWidth*1.05&&innerWidth<820);}
+addEventListener('resize',orient);addEventListener('orientationchange',orient);orient();
+$('rotOk').addEventListener('click',()=>{rotDismiss=true;orient();});
+$('bFs').addEventListener('click',()=>{const d=document,el=d.documentElement;
+  if(d.fullscreenElement){d.exitFullscreen&&d.exitFullscreen();return;}
+  const p=el.requestFullscreen?el.requestFullscreen():Promise.reject();
+  Promise.resolve(p).then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}).catch(()=>toast('Layar penuh tidak didukung di sini. Coba buka link langsung di browser.',false));});
+$('labels').style.display='none';
+pins.forEach(p=>{const s=document.createElement('span');s.textContent=p.short;s.hidden=true;$('labels').appendChild(s);p.lab=s;});
+
+/* ---------- hints (pills) ---------- */
+function levelText(p){const d=driveOf(p);if(d===null||typeof d==='string')return '';return d===0?' · 0 V':' · '+String(d).replace('.',',')+' V';}
+function pinInfo(p){
+  if(p.kind==='sock'){const i=p.key==='s0'?1:2;return 'Lubang colokan '+i+': '+(state.mcb?'ada daya':'mati');}
+  if(p.kind==='hole')return p.name+': '+(state.mcb?'ada daya 230 V':'mati');
+  if(p.kind==='usb'){if(p.part===esp)return 'USB-C ESP32: '+(esp.dead?'rusak':state.esp?'ada daya':'belum ada daya');if(p.part===adp)return 'USB-C adaptor: '+(state.adapterOn?'ada daya':'mati');return 'USB-C laptop: ada daya';}
+  if(p.kind==='plug')return 'Steker adaptor: '+(state.adapterOn?'ada daya':'belum dicolok');
+  return p.part.label+': '+p.name+levelText(p)+(p.desc&&p.part.pins&&p.part!==esp?'':'');}
+let lastA='',lastB='';
+function pills(){
+  let a='',b='';const h=hover;
+  if(held){a='Menancap dari '+lbl(held)+(h&&h.type==='pin'&&h.pin!==held?' ke '+lbl(h.pin):'');b=(h&&h.type==='pin'?'[Klik] Colokkan':'[Klik] pin tujuan')+'   [Q] Kembalikan';}
+  else if(h){
+    if(h.type==='pin'){const ex=cables.find(c=>c.type!=='wire'&&(c.p1===h.pin||c.p2===h.pin));a=pinInfo(h.pin);b=ex?'[Klik] Cabut':'[Klik] Ambil ujung kabel';if(h.pin.desc&&h.pin.part===esp)b+='   '+h.pin.desc;}
+    else if(h.type==='cable'){a=h.cable.type==='wire'?'Kabel jumper':h.cable.type==='usb'?'Kabel USB-C':'Kabel adaptor';b='[Klik] Cabut';}
+    else if(h.type==='part'){a=h.part.label+(h.part.dead?' (hangus)':'');b=h.part.movable?'[Seret] Pindah   [R] Putar':'';}
+    else if(h.type==='spool'){a='Gulungan kabel jumper';b='[Klik] Pakai warna ini';}
+    else if(h.type==='mcb'){a='MCB colokan: '+(state.mcb?'menyala':'mati');b='[Klik] '+(state.mcb?'Matikan':'Nyalakan');}}
+  if(a!==lastA){$('p1').textContent=a;lastA=a;}if(b!==lastB){$('p2').textContent=b;lastB=b;}}
+
+/* ---------- main loop ---------- */
+function resize(){const w=stage.clientWidth||innerWidth,h=stage.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;if(!resize.done){cam.r=w/h<.9?125:w/h>1.9?78:90;resize.done=true;}camera.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(stage);resize();
+const _v=V(0,0,0);let last=performance.now(),scrT=0,shT=0,perfT=0,perfN=0;
+function frame(now){
+  const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;
+  if(hoverEv){hover=pick(hoverEv);hoverEv=null;}
+  shT+=dt;if(dragPart||shT>.25){shT=0;renderer.shadowMap.needsUpdate=true;}
+  /* turunkan resolusi otomatis bila frame berat */
+  if(raw<.25){perfT+=raw;perfN++;}
+  if(perfN>=90){const pr=renderer.getPixelRatio();if(perfT/perfN>.024&&pr>.8){renderer.setPixelRatio(Math.max(.8,pr-.25));resize();}perfT=perfN=0;}
+  scene.updateMatrixWorld(true);
+  simulate(dt);
+  scene.updateMatrixWorld(true);
+  cables.forEach(c=>rebuildCable(c));
+  updateRubber();
+  const hp=hover&&hover.type==='pin'?hover.pin:null;
+  pins.forEach(p=>{const sel=p===held;p.ring.visible=sel||p===hp;p.ring.material.color.setHex(sel?0xffb020:0x7dd3fc);if(sel)p.ring.scale.setScalar(1+.12*Math.sin(now/120));else p.ring.scale.setScalar(1);});
+  spoolRings.forEach(s=>{s.ring.visible=s.c===wireColor;});
+  sparks.forEach((s,i)=>{s.life+=dt;s.v.y-=40*dt;s.m.position.addScaledVector(s.v,dt);if(s.m.position.y<.4){s.m.position.y=.4;s.v.y*=-.3;s.v.x*=.6;s.v.z*=.6;}s.m.scale.setScalar(Math.max(.01,1-s.life/s.max));});
+  for(let i=sparks.length-1;i>=0;i--)if(sparks[i].life>=sparks[i].max){scene.remove(sparks[i].m);sparks.splice(i,1);}
+  smokes.forEach(s=>{s.life+=dt;s.m.position.addScaledVector(s.v,dt);s.m.scale.setScalar(.8+s.life*1.6);s.m.material.opacity=.5*Math.max(0,1-s.life/s.max);});
+  for(let i=smokes.length-1;i>=0;i--)if(smokes[i].life>=smokes[i].max){scene.remove(smokes[i].m);smokes[i].m.material.dispose();smokes.splice(i,1);}
+  flash.intensity=Math.max(0,flash.intensity-dt*9);
+  pings.forEach(p=>{p.life+=dt;const k=p.life/.45;p.m.scale.setScalar(1+k*3.5);p.m.material.opacity=.9*Math.max(0,1-k);});
+  for(let i=pings.length-1;i>=0;i--)if(pings[i].life>=.45){scene.remove(pings[i].m);pings[i].m.material.dispose();pings.splice(i,1);}
+  cables.forEach(c=>{const hl=hover&&hover.type==='cable'&&hover.cable===c;c.mesh.material.emissive.setHex(hl?0x663311:0);
+    if(c.flow&&c.curve){for(let i=0;i<6;i++){const u=(((state.t*.6*c.dir+i/6)%1)+1)%1;c.curve.getPointAt(u,c.dots[i].position);c.dots[i].visible=true;}}
+    else if(c.dots[0].visible)c.dots.forEach(d=>{d.visible=false;});});
+  parts.forEach(p=>{const ty=p===dragPart?5:.32;p.group.position.y+=(ty-p.group.position.y)*Math.min(1,dt*14);
+    const ts=((hover&&hover.type==='part'&&hover.part===p&&!held&&p.movable)||p===dragPart)?1.045:1;p.group.scale.setScalar(p.group.scale.x+(ts-p.group.scale.x)*Math.min(1,dt*12));});
+  shake=Math.max(0,shake-dt*3);dimAmt=Math.max(0,dimAmt-dt*1.3);sun.intensity=.85*(1-dimAmt);hemi.intensity=.85*(1-dimAmt*.7);
+  scrT+=dt;if(scrT>.1){scrT=0;drawScreen();}
+  if(labelsOn){const w=stage.clientWidth,h=stage.clientHeight;pins.forEach(p=>{p.pos(_v);_v.project(camera);const vis=_v.z<1;p.lab.hidden=!vis;if(vis){p.lab.style.left=((_v.x+1)/2*w)+'px';p.lab.style.top=((1-_v.y)/2*h)+'px';}});}
+  pills();camUpdate();
+  renderer.render(scene,camera);requestAnimationFrame(frame);}
+drawScreen();camUpdate();requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>
